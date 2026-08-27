@@ -367,8 +367,7 @@ func constructCustomFieldsForEdit(fields map[string]string, configuredFields []I
 
 	for key, val := range fields {
 		for _, configured := range configuredFields {
-			identifier := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(configured.Name)), " ", "-")
-			if identifier != strings.ToLower(key) {
+			if !customFieldMatches(configured, key) {
 				continue
 			}
 
@@ -400,9 +399,14 @@ func constructCustomFieldsForEdit(fields map[string]string, configuredFields []I
 				} else {
 					data.Update.M.customFields[configured.Key] = []customFieldTypeNumberSet{{Set: customFieldTypeNumber(num)}}
 				}
+			case customFieldFormatUser:
+				data.Update.M.customFields[configured.Key] = []customFieldTypeUserSet{{Set: customFieldTypeUser{AccountID: val}}}
 			default:
 				data.Update.M.customFields[configured.Key] = []customFieldTypeStringSet{{Set: val}}
 			}
+
+			// See constructCustomFields: display names are not unique instance-wide.
+			break
 		}
 	}
 }

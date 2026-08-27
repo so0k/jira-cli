@@ -222,12 +222,12 @@ func (*Client) getRequestData(req *CreateRequest) *createRequest {
 		}{OriginalEstimate: req.OriginalEstimate}
 	}
 
-	constructCustomFields(req.CustomFields, req.configuredCustomFields, &data)
+	constructCustomFields(req.CustomFields, req.configuredCustomFields, req.installationType, &data)
 
 	return &data
 }
 
-func constructCustomFields(fields map[string]string, configuredFields []IssueTypeField, data *createRequest) {
+func constructCustomFields(fields map[string]string, configuredFields []IssueTypeField, installationType string, data *createRequest) {
 	if len(fields) == 0 || len(configuredFields) == 0 {
 		return
 	}
@@ -236,8 +236,7 @@ func constructCustomFields(fields map[string]string, configuredFields []IssueTyp
 
 	for key, val := range fields {
 		for _, configured := range configuredFields {
-			identifier := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(configured.Name)), " ", "-")
-			if identifier != strings.ToLower(key) {
+			if !customFieldMatches(configured, key) {
 				continue
 			}
 
@@ -265,11 +264,37 @@ func constructCustomFields(fields map[string]string, configuredFields []IssueTyp
 				} else {
 					data.Fields.M.customFields[configured.Key] = customFieldTypeNumber(num)
 				}
+			case customFieldFormatUser:
+				data.Fields.M.customFields[configured.Key] = newCustomFieldTypeUser(installationType, val)
 			default:
 				data.Fields.M.customFields[configured.Key] = val
 			}
+
+			// Field names are not unique across a Jira instance. Stop at the first
+			// configured match so a duplicated display name cannot fan the value out
+			// to unrelated field IDs that are absent from the create screen.
+			break
 		}
 	}
+}
+
+// customFieldMatches reports whether the configured field is addressed by key,
+// either through its hyphenated display name or its raw customfield_* ID.
+func customFieldMatches(configured IssueTypeField, key string) bool {
+	key = strings.ToLower(strings.TrimSpace(key))
+	identifier := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(configured.Name)), " ", "-")
+
+	return identifier == key || strings.ToLower(configured.Key) == key
+}
+
+// newCustomFieldTypeUser builds the user object a people-picker field expects.
+// Cloud identifies users by account ID, local installations by name.
+func newCustomFieldTypeUser(installationType, val string) customFieldTypeUser {
+	if installationType == InstallationTypeLocal {
+		return customFieldTypeUser{Name: val}
+	}
+
+	return customFieldTypeUser{AccountID: val}
 }
 
 type createRequest struct {

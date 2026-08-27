@@ -250,11 +250,14 @@ func ValidateCustomFields(fields map[string]string, configuredFields []jira.Issu
 	for _, configured := range configuredFields {
 		identifier := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(configured.Name)), " ", "-")
 		fieldsMap[identifier] = configured.Name
+		// Fields can also be addressed by their raw customfield_* ID, which is the
+		// only unambiguous handle when a display name is used by several fields.
+		fieldsMap[strings.ToLower(configured.Key)] = configured.Name
 	}
 
 	invalidCustomFields := make([]string, 0, len(fields))
 	for key := range fields {
-		if _, ok := fieldsMap[key]; !ok {
+		if _, ok := fieldsMap[strings.ToLower(strings.TrimSpace(key))]; !ok {
 			invalidCustomFields = append(invalidCustomFields, key)
 		}
 	}
